@@ -3,67 +3,305 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login — IT Incident & SLA Portal</title>
+    <title>Sign In — IT Incident & SLA Dispatch Portal</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="noc-theme.css" rel="stylesheet">
+    <style>
+        .login-wrap {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+            background-image:
+                linear-gradient(var(--noc-grid-line) 1px, transparent 1px),
+                linear-gradient(90deg, var(--noc-grid-line) 1px, transparent 1px);
+            background-size: 32px 32px;
+        }
+        .login-card {
+            width: 100%;
+            max-width: 450px;
+            background: var(--noc-surface);
+            border: 1px solid var(--noc-border-strong);
+            border-top: 3px solid var(--noc-accent);
+            border-radius: var(--noc-radius);
+            box-shadow: var(--noc-shadow);
+        }
+        .quick-login-btn {
+            background: var(--noc-bg);
+            border: 1px solid var(--noc-border);
+            color: var(--noc-text);
+            border-radius: var(--noc-radius);
+            padding: 0.45rem 0.65rem;
+            text-align: left;
+            width: 100%;
+            transition: border-color 0.12s ease, background 0.12s ease;
+        }
+        .quick-login-btn:hover {
+            border-color: var(--noc-accent);
+            background: var(--noc-surface-hover);
+        }
+    </style>
 </head>
-<body class="bg-dark d-flex align-items-center justify-content-center vh-100">
+<body>
 
-<div class="card shadow-lg p-4" style="width: 100%; max-width: 400px;">
-    <h4 class="fw-bold text-center mb-1">IT Incident & SLA Portal</h4>
-    <p class="text-muted text-center small mb-4">Sign in with your company credentials</p>
-
-    <div id="errorBox" class="alert alert-danger d-none py-2 small"></div>
-
-    <form id="loginForm">
-        <div class="mb-3">
-            <label class="form-label">Company Email</label>
-            <input type="email" id="email" class="form-control" placeholder="e.g., employee@company.com" required>
+<div class="login-wrap">
+    <div class="login-card">
+        <div class="noc-panel-header">
+            <div class="noc-brand">
+                <span class="noc-brand-dot"></span>
+                ITSM // SLA DISPATCH
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <button type="button" id="themeToggleBtn" class="theme-toggle-btn" onclick="toggleTheme()">&#9728; Day</button>
+                <span class="sync-pill"><span class="sync-dot"></span> ONLINE</span>
+            </div>
         </div>
-        <div class="mb-3">
-            <label class="form-label">Password</label>
-            <input type="password" id="password" class="form-control" placeholder="pass123" required>
-        </div>
-        <button type="submit" class="btn btn-primary w-100">Sign In</button>
-    </form>
 
-    <hr class="my-3">
-    <div class="small text-muted">
-        <strong>Test Accounts (Password: <code>pass123</code>)</strong>
-        <ul class="mb-0 ps-3 mt-1">
-            <li>Employee: <code>employee@company.com</code></li>
-            <li>Engineer: <code>engineer@company.com</code></li>
-            <li>Admin: <code>admin@company.com</code></li>
-        </ul>
+        <div class="p-4">
+            <h5 class="fw-bold mb-1" style="color:var(--noc-text-strong);">Command Console Authentication</h5>
+            <p class="small mb-4" style="color:var(--noc-text-muted);">
+                Role-based access verified against <span class="font-mono">COMPANY_MASTER</span>.
+            </p>
+
+            <div id="errorBox" class="noc-alert noc-alert-danger d-none mb-3"></div>
+            <div id="successBox" class="noc-alert noc-alert-success d-none mb-3"></div>
+
+            <form id="loginForm">
+                <div class="mb-3">
+                    <label class="form-label" for="email">Company Email</label>
+                    <input type="email" id="email" class="form-control font-mono" placeholder="user@company.com" required autocomplete="username">
+                </div>
+                <div class="mb-2">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label class="form-label mb-0" for="password">Password</label>
+                        <a class="link-subtle" onclick="openForgotModal()">Forgot password?</a>
+                    </div>
+                    <input type="password" id="password" class="form-control font-mono" placeholder="••••••••" required autocomplete="current-password">
+                </div>
+                <button type="submit" id="loginBtn" class="btn btn-noc-primary w-100 py-2 mt-3">
+                    Authenticate &rarr;
+                </button>
+            </form>
+
+            <div class="mt-4 pt-3" style="border-top: 1px solid var(--noc-border);">
+                <div class="kpi-label mb-2">Quick-Fill Demo Accounts (pass123)</div>
+                <div class="d-grid gap-2">
+                    <button type="button" class="quick-login-btn d-flex justify-content-between align-items-center" onclick="fillCreds('employee@company.com')">
+                        <span class="font-mono small">employee@company.com</span>
+                        <span class="role-tag role-employee">Employee</span>
+                    </button>
+                    <button type="button" class="quick-login-btn d-flex justify-content-between align-items-center" onclick="fillCreds('engineer@company.com')">
+                        <span class="font-mono small">engineer@company.com</span>
+                        <span class="role-tag role-engineer">Engineer</span>
+                    </button>
+                    <button type="button" class="quick-login-btn d-flex justify-content-between align-items-center" onclick="fillCreds('admin@company.com')">
+                        <span class="font-mono small">admin@company.com</span>
+                        <span class="role-tag role-admin">Admin</span>
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 
+<!-- Forgot Password Modal -->
+<div class="modal fade" id="forgotModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title font-mono fw-bold">RESET PORTAL PASSWORD</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div id="forgotAlert" class="noc-alert d-none mb-3"></div>
+
+                <!-- Step 1: Request OTP -->
+                <form id="requestOtpForm">
+                    <p class="small mb-3" style="color:var(--noc-text-muted);">
+                        Enter your active company email address. We will generate a 6-digit verification code valid for 10 minutes.
+                    </p>
+                    <div class="mb-3">
+                        <label class="form-label" for="fpEmail">Registered Email</label>
+                        <input type="email" id="fpEmail" class="form-control font-mono" placeholder="user@company.com" required>
+                    </div>
+                    <button type="submit" id="sendOtpBtn" class="btn btn-noc-primary w-100 py-2">
+                        Send Verification Code
+                    </button>
+                </form>
+
+                <!-- Step 2: Verify OTP & Set New Password -->
+                <form id="resetPasswordForm" class="d-none">
+                    <div class="mb-3">
+                        <label class="form-label" for="fpOtp">6-Digit Verification Code</label>
+                        <input type="text" id="fpOtp" class="form-control font-mono text-center fw-bold" maxlength="6" pattern="[0-9]{6}" placeholder="000000" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="fpNewPassword">New Password (min 6 chars)</label>
+                        <input type="password" id="fpNewPassword" class="form-control font-mono" minlength="6" placeholder="Enter new password" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="fpConfirmPassword">Confirm New Password</label>
+                        <input type="password" id="fpConfirmPassword" class="form-control font-mono" minlength="6" placeholder="Re-enter new password" required>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-noc-ghost" onclick="backToStep1()">&larr; Back</button>
+                        <button type="submit" id="resetBtn" class="btn btn-noc-success flex-grow-1 py-2">Update Password</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="noc-utils.js"></script>
 <script>
+    initTheme();
+    let forgotModalObj = null;
+    let resetTargetEmail = "";
+
+    function fillCreds(email) {
+        document.getElementById("email").value = email;
+        document.getElementById("password").value = "pass123";
+    }
+
+    function openForgotModal() {
+        const prefill = document.getElementById("email").value.trim();
+        document.getElementById("fpEmail").value = prefill;
+        document.getElementById("forgotAlert").classList.add("d-none");
+        document.getElementById("requestOtpForm").classList.remove("d-none");
+        document.getElementById("resetPasswordForm").classList.add("d-none");
+        document.getElementById("fpOtp").value = "";
+        document.getElementById("fpNewPassword").value = "";
+        document.getElementById("fpConfirmPassword").value = "";
+        if (!forgotModalObj) {
+            forgotModalObj = new bootstrap.Modal(document.getElementById("forgotModal"));
+        }
+        forgotModalObj.show();
+    }
+
+    function backToStep1() {
+        document.getElementById("requestOtpForm").classList.remove("d-none");
+        document.getElementById("resetPasswordForm").classList.add("d-none");
+        document.getElementById("forgotAlert").classList.add("d-none");
+    }
+
     document.getElementById("loginForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const errorBox = document.getElementById("errorBox");
+        const successBox = document.getElementById("successBox");
+        const btn = document.getElementById("loginBtn");
         errorBox.classList.add("d-none");
+        successBox.classList.add("d-none");
+        btn.disabled = true;
+        btn.textContent = "VERIFYING...";
 
-        const res = await fetch("http://localhost:8080/api/login", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                email: document.getElementById("email").value.trim(),
-                password: document.getElementById("password").value
-            })
-        });
+        try {
+            const res = await fetch(`${AUTH_BASE}/login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email: document.getElementById("email").value.trim(),
+                    password: document.getElementById("password").value
+                })
+            });
 
-        if (!res.ok) {
-            errorBox.textContent = await res.text();
+            if (!res.ok) {
+                errorBox.textContent = await res.text();
+                errorBox.classList.remove("d-none");
+                return;
+            }
+
+            const user = await res.json();
+            localStorage.setItem("portalUser", JSON.stringify(user));
+
+            if (user.ROLE === "EMPLOYEE") window.location.href = "employee.html";
+            else if (user.ROLE === "ENGINEER") window.location.href = "engineer.html";
+            else if (user.ROLE === "ADMIN") window.location.href = "admin.html";
+            else {
+                errorBox.textContent = "Unknown role assigned to account.";
+                errorBox.classList.remove("d-none");
+            }
+        } catch (err) {
+            errorBox.textContent = "Cannot connect to backend server.";
             errorBox.classList.remove("d-none");
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = "Authenticate &rarr;";
+        }
+    });
+
+    document.getElementById("requestOtpForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const email = document.getElementById("fpEmail").value.trim();
+        const btn = document.getElementById("sendOtpBtn");
+        btn.disabled = true;
+        btn.textContent = "SENDING...";
+
+        try {
+            const res = await fetch(`${AUTH_BASE}/forgot-password`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email })
+            });
+            const data = await res.json();
+
+            if (!res.ok) {
+                showNocAlert("forgotAlert", data.message || "Could not send code.", "danger", 0);
+                return;
+            }
+
+            resetTargetEmail = email;
+            document.getElementById("requestOtpForm").classList.add("d-none");
+            document.getElementById("resetPasswordForm").classList.remove("d-none");
+            showNocAlert("forgotAlert", data.message, data.emailSent ? "success" : "info", 0);
+        } catch (err) {
+            showNocAlert("forgotAlert", "Server error while requesting reset code.", "danger", 0);
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "Send Verification Code";
+        }
+    });
+
+    document.getElementById("resetPasswordForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const otp = document.getElementById("fpOtp").value.trim();
+        const newPassword = document.getElementById("fpNewPassword").value;
+        const confirmPassword = document.getElementById("fpConfirmPassword").value;
+
+        if (newPassword !== confirmPassword) {
+            showNocAlert("forgotAlert", "Passwords do not match.", "danger", 0);
             return;
         }
 
-        const user = await res.json();
-        localStorage.setItem("portalUser", JSON.stringify(user));
+        const btn = document.getElementById("resetBtn");
+        btn.disabled = true;
+        btn.textContent = "UPDATING...";
 
-        if (user.ROLE === "EMPLOYEE") window.location.href = "employee.html";
-        else if (user.ROLE === "ENGINEER") window.location.href = "engineer.html";
-        else if (user.ROLE === "ADMIN") window.location.href = "admin.html";
+        try {
+            const res = await fetch(`${AUTH_BASE}/reset-password`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email: resetTargetEmail, otp, newPassword })
+            });
+            const data = await res.json();
+
+            if (!res.ok) {
+                showNocAlert("forgotAlert", data.message || "Reset failed.", "danger", 0);
+                return;
+            }
+
+            if (forgotModalObj) forgotModalObj.hide();
+            document.getElementById("email").value = resetTargetEmail;
+            document.getElementById("password").value = "";
+            showNocAlert("successBox", data.message, "success", 8000);
+        } catch (err) {
+            showNocAlert("forgotAlert", "Server error while resetting password.", "danger", 0);
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "Update Password";
+        }
     });
 </script>
 </body>

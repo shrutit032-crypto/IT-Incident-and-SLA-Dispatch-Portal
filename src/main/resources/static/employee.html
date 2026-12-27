@@ -5,147 +5,241 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Employee Portal — IT Incident & SLA</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="noc-theme.css" rel="stylesheet">
 </head>
-<body class="bg-light">
+<body>
 
-<nav class="navbar navbar-dark bg-primary mb-4">
-    <div class="container">
-        <span class="navbar-brand fw-bold">Employee Self-Service Portal</span>
-        <div class="d-flex align-items-center gap-3 text-white">
-            <span id="userInfo" class="small"></span>
-            <button class="btn btn-sm btn-outline-light" onclick="logout()">Logout</button>
+<nav class="noc-navbar mb-3">
+    <div class="container-fluid px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div class="noc-brand">
+            <span class="noc-brand-dot"></span>
+            EMPLOYEE SELF-SERVICE PORTAL
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span id="syncBadge" class="sync-pill"><span class="sync-dot"></span> LIVE</span>
+            <button type="button" id="themeToggleBtn" class="theme-toggle-btn" onclick="toggleTheme()">&#9728; Day</button>
+            <div class="user-chip">
+                <span class="role-tag role-employee">Employee</span>
+                <span id="userInfo" class="font-mono"></span>
+            </div>
+            <button class="btn btn-sm btn-noc-ghost" onclick="sync.trigger()">Refresh</button>
+            <button class="btn btn-sm btn-noc-ghost" onclick="logout()">Logout</button>
         </div>
     </div>
 </nav>
 
-<div class="container">
-    <div id="alertBox" class="alert d-none"></div>
+<div class="container-fluid px-4 pb-5" style="max-width: 1400px;">
+    <!-- Personalized Greeting -->
+    <div class="greeting-banner">
+        <div>
+            <h1 id="greetingName" class="greeting-title">Hi</h1>
+            <div id="greetingSub" class="greeting-sub"></div>
+        </div>
+        <span class="reporter-meta">Raise an issue below and track your assigned IT engineer in real time</span>
+    </div>
 
-    <!-- Raise New Ticket -->
-    <div class="card shadow-sm mb-4">
-        <div class="card-header bg-white fw-bold">Report a New IT Issue</div>
-        <div class="card-body">
+    <div id="alertBox" class="noc-alert d-none"></div>
+
+    <!-- Personal KPI Strip -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="kpi-card kpi-accent">
+                <div class="kpi-label">My Open Tickets</div>
+                <div id="kpiOpen" class="kpi-value">0</div>
+                <div class="kpi-sub">Awaiting engineer dispatch</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="kpi-card kpi-amber">
+                <div class="kpi-label">In Progress</div>
+                <div id="kpiProgress" class="kpi-value" style="color:var(--noc-amber-text);">0</div>
+                <div class="kpi-sub">Actively assigned to IT support</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="kpi-card kpi-green">
+                <div class="kpi-label">Resolved</div>
+                <div id="kpiResolved" class="kpi-value" style="color:var(--noc-green-text);">0</div>
+                <div class="kpi-sub">Completed incidents (email sent)</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Report New IT Incident -->
+    <div class="noc-panel mb-4">
+        <div class="noc-panel-header">
+            <h6 class="noc-panel-title">Raise New IT Incident</h6>
+            <span class="reporter-meta">SLA deadline is auto-calculated from priority policy</span>
+        </div>
+        <div class="noc-panel-body">
             <form id="ticketForm" class="row g-3">
-                <div class="col-md-4">
-                    <label class="form-label">Issue Title</label>
-                    <input type="text" id="title" class="form-control" placeholder="e.g., Wi-Fi not working" required>
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label">Description</label>
-                    <input type="text" id="description" class="form-control" placeholder="Brief details" required>
-                </div>
                 <div class="col-md-2">
-                    <label class="form-label">Priority</label>
-                    <select id="priority" class="form-select">
-                        <option value="HIGH">HIGH (4 hrs)</option>
-                        <option value="MEDIUM" selected>MEDIUM (24 hrs)</option>
-                        <option value="LOW">LOW (72 hrs)</option>
+                    <label class="form-label" for="category">Category</label>
+                    <select id="category" class="form-select">
+                        <option value="Network">Network</option>
+                        <option value="Hardware">Hardware</option>
+                        <option value="Software">Software</option>
+                        <option value="Access / VPN">Access / VPN</option>
                     </select>
                 </div>
-                <div class="col-md-2 d-flex align-items-end">
-                    <button type="submit" class="btn btn-primary w-100">Submit</button>
+                <div class="col-md-3">
+                    <label class="form-label" for="title">Issue Title</label>
+                    <input type="text" id="title" class="form-control" placeholder="e.g., Wi-Fi dropping on Floor 3" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="description">Description</label>
+                    <input type="text" id="description" class="form-control" placeholder="Include asset tag, location, or error message" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" for="priority">Priority</label>
+                    <select id="priority" class="form-select font-mono">
+                        <option value="HIGH">HIGH (4h SLA)</option>
+                        <option value="MEDIUM" selected>MEDIUM (24h SLA)</option>
+                        <option value="LOW">LOW (72h SLA)</option>
+                    </select>
+                </div>
+                <div class="col-md-1 d-flex align-items-end">
+                    <button type="submit" class="btn btn-noc-primary w-100 py-2">Submit</button>
                 </div>
             </form>
         </div>
     </div>
 
     <!-- My Submitted Tickets -->
-    <div class="card shadow-sm">
-        <div class="card-header bg-white d-flex justify-content-between align-items-center">
-            <span class="fw-bold">My Submitted Tickets</span>
-            <button class="btn btn-sm btn-outline-secondary" onclick="loadMyTickets()">Refresh</button>
+    <div class="noc-panel">
+        <div class="noc-panel-header">
+            <h6 class="noc-panel-title">My Submitted Incidents</h6>
+            <span id="ticketCountLabel" class="reporter-meta">0 records</span>
         </div>
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
-                <tr>
-                    <th>ID</th>
-                    <th>Issue</th>
-                    <th>Priority</th>
-                    <th>Status</th>
-                    <th>SLA Status</th>
-                    <th>SLA Due</th>
-                </tr>
+            <table class="noc-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Incident</th>
+                        <th>Priority</th>
+                        <th>Progress</th>
+                        <th>Assigned Engineer (Name &amp; Email)</th>
+                        <th>SLA Status &amp; Countdown</th>
+                        <th>Submitted</th>
+                    </tr>
                 </thead>
-                <tbody id="ticketTableBody"></tbody>
+                <tbody id="ticketTableBody">
+                    <tr><td colspan="7" class="text-center py-4 reporter-meta">Loading tickets...</td></tr>
+                </tbody>
             </table>
         </div>
     </div>
 </div>
 
+<script src="noc-utils.js"></script>
 <script>
-    const API_BASE = "http://localhost:8080/api/tickets";
+    initTheme();
     const user = JSON.parse(localStorage.getItem("portalUser"));
-
     if (!user || user.ROLE !== "EMPLOYEE") {
         window.location.href = "index.html";
     }
-    document.getElementById("userInfo").textContent = `${user.FULL_NAME} (${user.DEPARTMENT})`;
+    populateUserHeader(user);
 
     function logout() {
         localStorage.removeItem("portalUser");
         window.location.href = "index.html";
     }
 
-    function showAlert(msg, type = "success") {
-        const box = document.getElementById("alertBox");
-        box.className = `alert alert-${type}`;
-        box.textContent = msg;
-        setTimeout(() => box.classList.add("d-none"), 4000);
+    function renderProgressStepper(status) {
+        const s = (status || "OPEN").toUpperCase();
+        const step1 = "done";
+        const step2 = s === "IN_PROGRESS" ? "active" : (s === "RESOLVED" || s === "CLOSED" ? "done" : "");
+        const step3 = (s === "RESOLVED" || s === "CLOSED") ? "done" : "";
+        const label = s === "OPEN" ? "Submitted &rarr; Waiting"
+            : s === "IN_PROGRESS" ? "Submitted &rarr; In Progress"
+            : "Submitted &rarr; In Progress &rarr; Resolved";
+        return `
+            <div class="mb-1">${renderStatusBadge(s)}</div>
+            <div class="step-track">
+                <div class="step-seg ${step1}"></div>
+                <div class="step-seg ${step2}"></div>
+                <div class="step-seg ${step3}"></div>
+            </div>
+            <div class="step-labels">${label}</div>
+        `;
     }
 
     async function loadMyTickets() {
-        const res = await fetch(API_BASE);
-        const allTickets = await res.json();
-        const myTickets = allTickets.filter(t => t.CREATED_BY === user.USER_ID);
-        const tbody = document.getElementById("ticketTableBody");
+        try {
+            const res = await fetch(API_BASE);
+            const allTickets = await res.json();
+            const myTickets = allTickets.filter(t => sameId(t.CREATED_BY, user.USER_ID));
 
-        if (myTickets.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-4">You haven't raised any tickets yet.</td></tr>`;
-            return;
+            document.getElementById("kpiOpen").textContent = myTickets.filter(t => t.STATUS === "OPEN").length;
+            document.getElementById("kpiProgress").textContent = myTickets.filter(t => t.STATUS === "IN_PROGRESS").length;
+            document.getElementById("kpiResolved").textContent = myTickets.filter(t => t.STATUS === "RESOLVED" || t.STATUS === "CLOSED").length;
+            document.getElementById("ticketCountLabel").textContent = `${myTickets.length} ticket(s)`;
+
+            const tbody = document.getElementById("ticketTableBody");
+            if (myTickets.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 reporter-meta">You haven't raised any incidents yet.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = myTickets.map(t => {
+                const { category, cleanTitle } = parseTitleCategory(t.TITLE);
+                const catTag = category ? `<span class="noc-badge badge-cat">${escapeHtml(category)}</span>` : "";
+                const assigneeHtml = renderPersonBlock(
+                    t.ASSIGNEE_NAME,
+                    t.ASSIGNEE_EMAIL,
+                    t.ASSIGNEE_NAME ? "IT Support Engineer" : ""
+                );
+
+                return `
+                    <tr class="${rowAccentClass(t)}">
+                        <td class="font-mono fw-bold">#${t.TICKET_ID}</td>
+                        <td>
+                            <div class="fw-semibold" style="color:var(--noc-text-strong);">${catTag}${escapeHtml(cleanTitle)}</div>
+                            <div class="reporter-meta mt-1">${escapeHtml(t.DESCRIPTION || "")}</div>
+                        </td>
+                        <td>${renderPriorityBadge(t.PRIORITY)}</td>
+                        <td>${renderProgressStepper(t.STATUS)}</td>
+                        <td>${assigneeHtml}</td>
+                        <td>${renderSlaCell(t)}</td>
+                        <td class="font-mono reporter-meta">${formatTimestamp(t.CREATED_AT)}</td>
+                    </tr>
+                `;
+            }).join("");
+        } catch (err) {
+            showNocAlert("alertBox", "Failed to load tickets from server.", "danger");
         }
-
-        tbody.innerHTML = myTickets.map(t => {
-            const slaBadge = t.SLA_STATUS === "BREACHED"
-                ? `<span class="badge bg-danger">BREACHED</span>`
-                : `<span class="badge bg-success">ON TIME</span>`;
-            const statusBadge = t.STATUS === "OPEN" ? "bg-secondary"
-                : t.STATUS === "IN_PROGRESS" ? "bg-warning text-dark" : "bg-primary";
-
-            return `
-                <tr>
-                    <td>#${t.TICKET_ID}</td>
-                    <td>
-                        <div class="fw-semibold">${t.TITLE}</div>
-                        <small class="text-muted">${t.DESCRIPTION || ""}</small>
-                    </td>
-                    <td><span class="badge bg-dark">${t.PRIORITY}</span></td>
-                    <td><span class="badge ${statusBadge}">${t.STATUS}</span></td>
-                    <td>${slaBadge}</td>
-                    <td><small>${t.SLA_DUE_AT ? new Date(t.SLA_DUE_AT).toLocaleString() : "-"}</small></td>
-                </tr>
-            `;
-        }).join("");
     }
 
     document.getElementById("ticketForm").addEventListener("submit", async (e) => {
         e.preventDefault();
-        const res = await fetch(API_BASE, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                title: document.getElementById("title").value,
-                description: document.getElementById("description").value,
-                priority: document.getElementById("priority").value,
-                createdBy: user.USER_ID
-            })
-        });
-        showAlert(await res.text(), res.ok ? "success" : "danger");
-        e.target.reset();
-        loadMyTickets();
+        const category = document.getElementById("category").value;
+        const rawTitle = document.getElementById("title").value.trim();
+        const formattedTitle = `[${category}] ${rawTitle}`;
+
+        try {
+            const res = await fetch(API_BASE, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    title: formattedTitle,
+                    description: document.getElementById("description").value.trim(),
+                    priority: document.getElementById("priority").value,
+                    createdBy: Number(user.USER_ID)
+                })
+            });
+            showNocAlert("alertBox", await res.text(), res.ok ? "success" : "danger");
+            if (res.ok) {
+                e.target.reset();
+                sync.trigger();
+            }
+        } catch (err) {
+            showNocAlert("alertBox", "Error submitting incident.", "danger");
+        }
     });
 
-    loadMyTickets();
+    const sync = createAutoSync(loadMyTickets, "syncBadge", 30);
+    sync.trigger();
 </script>
 </body>
 </html>

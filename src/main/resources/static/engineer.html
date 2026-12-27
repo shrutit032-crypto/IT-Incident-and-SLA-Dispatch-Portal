@@ -5,128 +5,393 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Engineer Dispatch — IT Incident & SLA</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="noc-theme.css" rel="stylesheet">
 </head>
-<body class="bg-light">
+<body>
 
-<nav class="navbar navbar-dark bg-dark mb-4">
-    <div class="container">
-        <span class="navbar-brand fw-bold">IT Engineer Dispatch Console</span>
-        <div class="d-flex align-items-center gap-3 text-white">
-            <span id="userInfo" class="small"></span>
-            <button class="btn btn-sm btn-outline-light" onclick="logout()">Logout</button>
+<nav class="noc-navbar mb-3">
+    <div class="container-fluid px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div class="noc-brand">
+            <span class="noc-brand-dot dot-amber"></span>
+            IT ENGINEER DISPATCH CONSOLE
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span id="syncBadge" class="sync-pill"><span class="sync-dot"></span> LIVE</span>
+            <button type="button" id="themeToggleBtn" class="theme-toggle-btn" onclick="toggleTheme()">&#9728; Day</button>
+            <div class="user-chip">
+                <span class="role-tag role-engineer">Engineer</span>
+                <span id="userInfo" class="font-mono"></span>
+            </div>
+            <button class="btn btn-sm btn-noc-ghost" onclick="sync.trigger()">Refresh</button>
+            <button class="btn btn-sm btn-noc-ghost" onclick="logout()">Logout</button>
         </div>
     </div>
 </nav>
 
-<div class="container">
-    <div id="alertBox" class="alert d-none"></div>
-
-    <div class="card shadow-sm">
-        <div class="card-header bg-white d-flex justify-content-between align-items-center">
-            <span class="fw-bold">Live Incident Dispatch Queue</span>
-            <button class="btn btn-sm btn-outline-secondary" onclick="loadQueue()">Refresh Queue</button>
+<div class="container-fluid px-4 pb-5" style="max-width: 1480px;">
+    <!-- Personalized Greeting -->
+    <div class="greeting-banner greet-amber">
+        <div>
+            <h1 id="greetingName" class="greeting-title">Hi</h1>
+            <div id="greetingSub" class="greeting-sub"></div>
         </div>
+        <span class="reporter-meta">Breached &amp; HIGH priority incidents automatically float to the top</span>
+    </div>
+
+    <div id="alertBox" class="noc-alert d-none"></div>
+
+    <!-- Engineer KPI Strip -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="kpi-card kpi-accent">
+                <div class="kpi-label">Unassigned Queue</div>
+                <div id="kpiOpen" class="kpi-value">0</div>
+                <div class="kpi-sub">Ready to claim</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="kpi-card kpi-amber">
+                <div class="kpi-label">My Active Tickets</div>
+                <div id="kpiMine" class="kpi-value" style="color:var(--noc-amber-text);">0</div>
+                <div class="kpi-sub">Assigned to you</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="kpi-card kpi-red">
+                <div class="kpi-label">SLA Breached</div>
+                <div id="kpiBreached" class="kpi-value" style="color:var(--noc-red-text);">0</div>
+                <div class="kpi-sub">Immediate escalation</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="kpi-card kpi-green">
+                <div class="kpi-label">Resolved Total</div>
+                <div id="kpiResolved" class="kpi-value" style="color:var(--noc-green-text);">0</div>
+                <div class="kpi-sub">Completed incidents</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dispatch Queue Panel -->
+    <div class="noc-panel">
+        <div class="noc-panel-header">
+            <div class="noc-tabs">
+                <button class="noc-tab active" data-tab="OPEN" onclick="setTab('OPEN')">
+                    Unassigned Queue <span id="tabCountOpen" class="noc-tab-count">0</span>
+                </button>
+                <button class="noc-tab" data-tab="MINE" onclick="setTab('MINE')">
+                    My Active Tickets <span id="tabCountMine" class="noc-tab-count">0</span>
+                </button>
+                <button class="noc-tab" data-tab="RESOLVED" onclick="setTab('RESOLVED')">
+                    Resolved <span id="tabCountResolved" class="noc-tab-count">0</span>
+                </button>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <div class="d-flex gap-1">
+                    <button class="filter-pill active" data-filter="ALL" onclick="setFilter('ALL')">All</button>
+                    <button class="filter-pill pill-amber" data-filter="HIGH" onclick="setFilter('HIGH')">HIGH Priority</button>
+                    <button class="filter-pill pill-danger" data-filter="BREACHED" onclick="setFilter('BREACHED')">BREACHED Only</button>
+                </div>
+                <input type="text" id="searchInput" class="form-control form-control-sm font-mono" style="width: 240px;" placeholder="Search ID, title, reporter..." oninput="renderQueue()">
+            </div>
+        </div>
+
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
-                <tr>
-                    <th>ID</th>
-                    <th>Issue</th>
-                    <th>Priority</th>
-                    <th>Status</th>
-                    <th>SLA Status</th>
-                    <th>SLA Due</th>
-                    <th>Assigned To</th>
-                    <th>Action</th>
-                </tr>
+            <table class="noc-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Incident</th>
+                        <th>Reporter (Name &amp; Email)</th>
+                        <th>Priority</th>
+                        <th>Status</th>
+                        <th>SLA Status &amp; Countdown</th>
+                        <th>Assigned Engineer</th>
+                        <th>Dispatch Action</th>
+                    </tr>
                 </thead>
-                <tbody id="queueTableBody"></tbody>
+                <tbody id="queueTableBody">
+                    <tr><td colspan="8" class="text-center py-4 reporter-meta">Loading dispatch queue...</td></tr>
+                </tbody>
             </table>
         </div>
     </div>
 </div>
 
-<script>
-    const API_BASE = "http://localhost:8080/api/tickets";
-    const user = JSON.parse(localStorage.getItem("portalUser"));
+<!-- Ticket Inspection Modal -->
+<div class="modal fade" id="inspectModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title font-mono fw-bold" id="inspectTitle">INSPECT TICKET</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <div class="kpi-label">Reporter Details</div>
+                        <div id="inspectReporter" class="p-2" style="background:var(--noc-bg); border:1px solid var(--noc-border); border-radius:3px;"></div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="kpi-label">SLA &amp; Assigned Engineer</div>
+                        <div id="inspectMeta" class="p-2" style="background:var(--noc-bg); border:1px solid var(--noc-border); border-radius:3px;"></div>
+                    </div>
+                </div>
 
+                <div class="mb-3">
+                    <div class="kpi-label">Full Description</div>
+                    <div id="inspectDesc" class="p-3" style="background:var(--noc-bg); border:1px solid var(--noc-border); border-radius:3px; white-space: pre-wrap;"></div>
+                </div>
+
+                <div>
+                    <div class="kpi-label mb-2">Audit History</div>
+                    <div class="table-responsive">
+                        <table class="noc-table">
+                            <thead>
+                                <tr>
+                                    <th>Log ID</th>
+                                    <th>Transition</th>
+                                    <th>Changed By</th>
+                                    <th>Timestamp</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inspectHistoryBody">
+                                <tr><td colspan="4" class="text-center reporter-meta py-3">Loading history...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer d-flex justify-content-between">
+                <span id="inspectFooterMeta" class="reporter-meta"></span>
+                <div id="inspectActions" class="d-flex gap-2"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="noc-utils.js"></script>
+<script>
+    initTheme();
+    const user = JSON.parse(localStorage.getItem("portalUser"));
     if (!user || user.ROLE !== "ENGINEER") {
         window.location.href = "index.html";
     }
-    document.getElementById("userInfo").textContent = `${user.FULL_NAME} (${user.DEPARTMENT})`;
+    populateUserHeader(user);
+
+    let allTickets = [];
+    let activeTab = "OPEN";
+    let activeFilter = "ALL";
+    let inspectModalObj = null;
 
     function logout() {
         localStorage.removeItem("portalUser");
         window.location.href = "index.html";
     }
 
-    function showAlert(msg, type = "success") {
-        const box = document.getElementById("alertBox");
-        box.className = `alert alert-${type}`;
-        box.textContent = msg;
-        setTimeout(() => box.classList.add("d-none"), 4500);
+    function setTab(tab) {
+        activeTab = tab;
+        document.querySelectorAll(".noc-tab").forEach(btn => {
+            btn.classList.toggle("active", btn.getAttribute("data-tab") === tab);
+        });
+        renderQueue();
+    }
+
+    function setFilter(filter) {
+        activeFilter = filter;
+        document.querySelectorAll(".filter-pill").forEach(btn => {
+            btn.classList.toggle("active", btn.getAttribute("data-filter") === filter);
+        });
+        renderQueue();
+    }
+
+    function urgencyScore(t) {
+        const breached = isTicketBreached(t) ? 0 : 1;
+        const prioRank = t.PRIORITY === "HIGH" ? 0 : t.PRIORITY === "MEDIUM" ? 1 : 2;
+        const dueMs = t.SLA_DUE_AT ? new Date(t.SLA_DUE_AT).getTime() : Number.MAX_SAFE_INTEGER;
+        return [breached, prioRank, dueMs];
+    }
+
+    function sortByUrgency(list) {
+        return [...list].sort((a, b) => {
+            const sa = urgencyScore(a);
+            const sb = urgencyScore(b);
+            for (let i = 0; i < sa.length; i++) {
+                if (sa[i] !== sb[i]) return sa[i] - sb[i];
+            }
+            return Number(b.TICKET_ID) - Number(a.TICKET_ID);
+        });
     }
 
     async function loadQueue() {
-        const res = await fetch(API_BASE);
-        const tickets = await res.json();
-        const tbody = document.getElementById("queueTableBody");
+        try {
+            const res = await fetch(API_BASE);
+            allTickets = await res.json();
+            updateCounts();
+            renderQueue();
+        } catch (err) {
+            showNocAlert("alertBox", "Failed to load dispatch queue.", "danger");
+        }
+    }
 
-        if (tickets.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="8" class="text-center text-muted py-4">No incidents in the queue.</td></tr>`;
+    function updateCounts() {
+        const openList = allTickets.filter(t => t.STATUS === "OPEN");
+        const mineList = allTickets.filter(t => t.STATUS === "IN_PROGRESS" && sameId(t.ASSIGNED_TO, user.USER_ID));
+        const resolvedList = allTickets.filter(t => t.STATUS === "RESOLVED" || t.STATUS === "CLOSED");
+        const breachedList = allTickets.filter(t => isTicketBreached(t));
+
+        document.getElementById("kpiOpen").textContent = openList.length;
+        document.getElementById("kpiMine").textContent = mineList.length;
+        document.getElementById("kpiBreached").textContent = breachedList.length;
+        document.getElementById("kpiResolved").textContent = resolvedList.length;
+
+        document.getElementById("tabCountOpen").textContent = openList.length;
+        document.getElementById("tabCountMine").textContent = mineList.length;
+        document.getElementById("tabCountResolved").textContent = resolvedList.length;
+    }
+
+    function renderQueue() {
+        const query = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+
+        let list = allTickets.filter(t => {
+            if (activeTab === "OPEN") return t.STATUS === "OPEN";
+            if (activeTab === "MINE") return t.STATUS === "IN_PROGRESS" && sameId(t.ASSIGNED_TO, user.USER_ID);
+            return t.STATUS === "RESOLVED" || t.STATUS === "CLOSED";
+        });
+
+        if (activeFilter === "HIGH") {
+            list = list.filter(t => (t.PRIORITY || "").toUpperCase() === "HIGH");
+        } else if (activeFilter === "BREACHED") {
+            list = list.filter(t => isTicketBreached(t));
+        }
+
+        if (query) {
+            list = list.filter(t => {
+                const hay = [
+                    `#${t.TICKET_ID}`, t.TICKET_ID, t.TITLE, t.DESCRIPTION,
+                    t.REPORTER_NAME, t.REPORTER_EMAIL, t.REPORTER_DEPT,
+                    t.ASSIGNEE_NAME, t.ASSIGNEE_EMAIL
+                ].join(" ").toLowerCase();
+                return hay.includes(query);
+            });
+        }
+
+        list = sortByUrgency(list);
+
+        const tbody = document.getElementById("queueTableBody");
+        if (list.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="8" class="text-center py-4 reporter-meta">No incidents match the current tab &amp; filter.</td></tr>`;
             return;
         }
 
-        tbody.innerHTML = tickets.map(t => {
-            const slaBadge = t.SLA_STATUS === "BREACHED"
-                ? `<span class="badge bg-danger">BREACHED</span>`
-                : `<span class="badge bg-success">ON TIME</span>`;
+        tbody.innerHTML = list.map(t => {
+            const { category, cleanTitle } = parseTitleCategory(t.TITLE);
+            const catTag = category ? `<span class="noc-badge badge-cat">${escapeHtml(category)}</span>` : "";
 
-            const statusBadge = t.STATUS === "OPEN" ? "bg-secondary"
-                : t.STATUS === "IN_PROGRESS" ? "bg-warning text-dark" : "bg-primary";
-
-            let actionBtn = `<span class="text-muted small">—</span>`;
+            let actionBtns = `<button class="btn btn-sm btn-noc-ghost me-1" onclick="event.stopPropagation(); inspectTicket(${Number(t.TICKET_ID)})">Inspect</button>`;
             if (t.STATUS === "OPEN") {
-                actionBtn = `<button class="btn btn-sm btn-primary" onclick="claimTicket(${t.TICKET_ID})">Claim</button>`;
-            } else if (t.STATUS === "IN_PROGRESS" && t.ASSIGNED_TO === user.USER_ID) {
-                actionBtn = `<button class="btn btn-sm btn-success" onclick="resolveTicket(${t.TICKET_ID})">Resolve</button>`;
-            } else if (t.STATUS === "IN_PROGRESS") {
-                actionBtn = `<span class="text-muted small">Claimed by #${t.ASSIGNED_TO}</span>`;
+                actionBtns += `<button class="btn btn-sm btn-noc-primary" onclick="event.stopPropagation(); claimTicket(${Number(t.TICKET_ID)})">Claim</button>`;
+            } else if (t.STATUS === "IN_PROGRESS" && sameId(t.ASSIGNED_TO, user.USER_ID)) {
+                actionBtns += `<button class="btn btn-sm btn-noc-success" onclick="event.stopPropagation(); resolveTicket(${Number(t.TICKET_ID)})">Resolve</button>`;
             }
 
             return `
-                <tr>
-                    <td>#${t.TICKET_ID}</td>
+                <tr class="row-clickable ${rowAccentClass(t)}" onclick="inspectTicket(${Number(t.TICKET_ID)})">
+                    <td class="font-mono fw-bold">#${t.TICKET_ID}</td>
                     <td>
-                        <div class="fw-semibold">${t.TITLE}</div>
-                        <small class="text-muted">${t.DESCRIPTION || ""}</small>
+                        <div class="fw-semibold" style="color:var(--noc-text-strong);">${catTag}${escapeHtml(cleanTitle)}</div>
+                        <div class="reporter-meta mt-1">${escapeHtml((t.DESCRIPTION || "").slice(0, 90))}${(t.DESCRIPTION || "").length > 90 ? "..." : ""}</div>
                     </td>
-                    <td><span class="badge bg-dark">${t.PRIORITY}</span></td>
-                    <td><span class="badge ${statusBadge}">${t.STATUS}</span></td>
-                    <td>${slaBadge}</td>
-                    <td><small>${t.SLA_DUE_AT ? new Date(t.SLA_DUE_AT).toLocaleString() : "-"}</small></td>
-                    <td>${t.ASSIGNED_TO ? "Engineer #" + t.ASSIGNED_TO : "Unassigned"}</td>
-                    <td>${actionBtn}</td>
+                    <td>${renderPersonBlock(t.REPORTER_NAME, t.REPORTER_EMAIL, t.REPORTER_DEPT || "")}</td>
+                    <td>${renderPriorityBadge(t.PRIORITY)}</td>
+                    <td>${renderStatusBadge(t.STATUS)}</td>
+                    <td>${renderSlaCell(t)}</td>
+                    <td>${renderPersonBlock(t.ASSIGNEE_NAME, t.ASSIGNEE_EMAIL)}</td>
+                    <td class="text-nowrap">${actionBtns}</td>
                 </tr>
             `;
         }).join("");
     }
 
-    async function claimTicket(id) {
-        const res = await fetch(`${API_BASE}/${id}/claim?engineerId=${user.USER_ID}`, { method: "PUT" });
-        const msg = await res.text();
-        showAlert(msg, res.ok ? "success" : "danger");
-        loadQueue();
+    async function inspectTicket(id) {
+        const t = allTickets.find(x => sameId(x.TICKET_ID, id));
+        if (!t) return;
+
+        document.getElementById("inspectTitle").textContent = `TICKET #${t.TICKET_ID} // ${t.TITLE}`;
+        document.getElementById("inspectReporter").innerHTML = renderPersonBlock(
+            t.REPORTER_NAME, t.REPORTER_EMAIL, `Dept: ${t.REPORTER_DEPT || "—"}`
+        );
+        document.getElementById("inspectMeta").innerHTML = `
+            <div class="d-flex gap-2 mb-1">${renderPriorityBadge(t.PRIORITY)} ${renderStatusBadge(t.STATUS)}</div>
+            <div class="mb-1">${renderPersonBlock(t.ASSIGNEE_NAME, t.ASSIGNEE_EMAIL)}</div>
+            <div class="reporter-meta">SLA Due: ${formatTimestamp(t.SLA_DUE_AT)} (${getSlaCountdown(t).text})</div>
+        `;
+        document.getElementById("inspectDesc").textContent = t.DESCRIPTION || "No description provided.";
+        document.getElementById("inspectFooterMeta").textContent = `Created: ${formatTimestamp(t.CREATED_AT)}`;
+
+        let footerBtns = `<button class="btn btn-sm btn-noc-ghost" data-bs-dismiss="modal">Close</button>`;
+        if (t.STATUS === "OPEN") {
+            footerBtns = `<button class="btn btn-sm btn-noc-primary" onclick="claimTicket(${Number(t.TICKET_ID)}, true)">Claim Ticket</button>` + footerBtns;
+        } else if (t.STATUS === "IN_PROGRESS" && sameId(t.ASSIGNED_TO, user.USER_ID)) {
+            footerBtns = `<button class="btn btn-sm btn-noc-success" onclick="resolveTicket(${Number(t.TICKET_ID)}, true)">Mark Resolved &amp; Email User</button>` + footerBtns;
+        }
+        document.getElementById("inspectActions").innerHTML = footerBtns;
+
+        const histBody = document.getElementById("inspectHistoryBody");
+        histBody.innerHTML = `<tr><td colspan="4" class="text-center reporter-meta py-3">Fetching audit trail...</td></tr>`;
+
+        if (!inspectModalObj) {
+            inspectModalObj = new bootstrap.Modal(document.getElementById("inspectModal"));
+        }
+        inspectModalObj.show();
+
+        try {
+            const res = await fetch(`${API_BASE}/${id}/history`);
+            const rows = await res.json();
+            if (!rows.length) {
+                histBody.innerHTML = `<tr><td colspan="4" class="text-center reporter-meta py-3">No status transitions recorded yet.</td></tr>`;
+            } else {
+                histBody.innerHTML = rows.map(r => `
+                    <tr>
+                        <td class="font-mono">#${r.HISTORY_ID}</td>
+                        <td class="font-mono">${escapeHtml(r.OLD_STATUS)} &rarr; ${escapeHtml(r.NEW_STATUS)}</td>
+                        <td>${renderPersonBlock(r.CHANGED_BY_NAME || ("User #" + r.CHANGED_BY), r.CHANGED_BY_EMAIL || "")}</td>
+                        <td class="font-mono reporter-meta">${formatTimestamp(r.CHANGED_AT)}</td>
+                    </tr>
+                `).join("");
+            }
+        } catch (err) {
+            histBody.innerHTML = `<tr><td colspan="4" class="text-center text-danger py-3">Failed to load audit history.</td></tr>`;
+        }
     }
 
-    async function resolveTicket(id) {
-        const res = await fetch(`${API_BASE}/${id}/resolve?engineerId=${user.USER_ID}`, { method: "PUT" });
-        const msg = await res.text();
-        showAlert(msg, res.ok ? "success" : "danger");
-        loadQueue();
+    async function claimTicket(id, closeModal = false) {
+        try {
+            const res = await fetch(`${API_BASE}/${id}/claim?engineerId=${Number(user.USER_ID)}`, { method: "PUT" });
+            const msg = await res.text();
+            showNocAlert("alertBox", msg, res.ok ? "success" : "danger");
+            if (closeModal && inspectModalObj) inspectModalObj.hide();
+            sync.trigger();
+        } catch (err) {
+            showNocAlert("alertBox", "Error claiming ticket.", "danger");
+        }
     }
 
-    loadQueue();
+    async function resolveTicket(id, closeModal = false) {
+        try {
+            const res = await fetch(`${API_BASE}/${id}/resolve?engineerId=${Number(user.USER_ID)}`, { method: "PUT" });
+            const msg = await res.text();
+            showNocAlert("alertBox", msg, res.ok ? "success" : "danger", 7500);
+            if (closeModal && inspectModalObj) inspectModalObj.hide();
+            sync.trigger();
+        } catch (err) {
+            showNocAlert("alertBox", "Error resolving ticket.", "danger");
+        }
+    }
+
+    const sync = createAutoSync(loadQueue, "syncBadge", 30);
+    sync.trigger();
 </script>
 </body>
 </html>

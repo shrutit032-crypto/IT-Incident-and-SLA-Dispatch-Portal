@@ -5,70 +5,265 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Oversight — IT Incident & SLA</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="noc-theme.css" rel="stylesheet">
 </head>
-<body class="bg-light">
+<body>
 
-<nav class="navbar navbar-dark bg-danger mb-4">
-    <div class="container">
-        <span class="navbar-brand fw-bold">Admin Oversight & SLA Audit Console</span>
-        <div class="d-flex align-items-center gap-3 text-white">
-            <span id="userInfo" class="small"></span>
-            <button class="btn btn-sm btn-outline-light" onclick="logout()">Logout</button>
+<nav class="noc-navbar mb-3">
+    <div class="container-fluid px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div class="noc-brand">
+            <span class="noc-brand-dot dot-red"></span>
+            ADMIN OVERSIGHT &amp; SLA AUDIT CONSOLE
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span id="syncBadge" class="sync-pill"><span class="sync-dot"></span> LIVE</span>
+            <button type="button" id="themeToggleBtn" class="theme-toggle-btn" onclick="toggleTheme(renderAllCharts)">&#9728; Day</button>
+            <div class="user-chip">
+                <span class="role-tag role-admin">Admin</span>
+                <span id="userInfo" class="font-mono"></span>
+            </div>
+            <button class="btn btn-sm btn-noc-ghost" onclick="sync.trigger()">Refresh</button>
+            <button class="btn btn-sm btn-noc-ghost" onclick="logout()">Logout</button>
         </div>
     </div>
 </nav>
 
-<div class="container">
-    <!-- KPI Summary Cards -->
-    <div class="row g-3 mb-4 text-center">
-        <div class="col-md-3">
-            <div class="card shadow-sm p-3">
-                <div class="text-muted small">Total Incidents</div>
-                <h3 id="kpiTotal" class="fw-bold mb-0">0</h3>
+<div class="container-fluid px-4 pb-5" style="max-width: 1520px;">
+    <!-- Personalized Greeting + Main View Switcher -->
+    <div class="greeting-banner greet-red">
+        <div>
+            <h1 id="greetingName" class="greeting-title">Hi</h1>
+            <div id="greetingSub" class="greeting-sub"></div>
+        </div>
+        <div class="noc-tabs">
+            <button class="noc-tab active" data-view="OVERVIEW" onclick="switchView('OVERVIEW')">
+                Overview &amp; Analytics
+            </button>
+            <button class="noc-tab" data-view="MEMBERS" onclick="switchView('MEMBERS')">
+                Company Master &amp; Users <span id="memberCountBadge" class="noc-tab-count">0</span>
+            </button>
+        </div>
+    </div>
+
+    <div id="alertBox" class="noc-alert d-none"></div>
+
+    <!-- ==================== VIEW 1: OVERVIEW & ANALYTICS ==================== -->
+    <div id="viewOverview">
+        <!-- Top KPI Strip -->
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-3">
+                <div class="kpi-card kpi-accent">
+                    <div class="kpi-label">Total Incidents</div>
+                    <div id="kpiTotal" class="kpi-value">0</div>
+                    <div class="kpi-sub">All company tickets</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="kpi-card kpi-amber">
+                    <div class="kpi-label">Active (Open / In Prog)</div>
+                    <div id="kpiActive" class="kpi-value" style="color:var(--noc-amber-text);">0</div>
+                    <div class="kpi-sub">Currently unresolved</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="kpi-card kpi-green">
+                    <div class="kpi-label">Resolved</div>
+                    <div id="kpiResolved" class="kpi-value" style="color:var(--noc-green-text);">0</div>
+                    <div id="kpiCompliance" class="kpi-sub">SLA Compliance: 100%</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="kpi-card kpi-red">
+                    <div class="kpi-label">SLA Breached</div>
+                    <div id="kpiBreached" class="kpi-value" style="color:var(--noc-red-text);">0</div>
+                    <div class="kpi-sub">Past resolution deadline</div>
+                </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="card shadow-sm p-3">
-                <div class="text-muted small">Open / In Progress</div>
-                <h3 id="kpiActive" class="fw-bold text-warning mb-0">0</h3>
+
+        <!-- Analytics Row 1: 3 Native SVG Graphs (Zero CDN dependency!) -->
+        <div class="row g-3 mb-4">
+            <div class="col-lg-4">
+                <div class="noc-panel h-100">
+                    <div class="noc-panel-header">
+                        <h6 class="noc-panel-title">SLA Compliance</h6>
+                        <span class="reporter-meta">On-Time vs Breached</span>
+                    </div>
+                    <div class="noc-panel-body">
+                        <div id="slaChartBox" class="svg-chart-wrap"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="noc-panel h-100">
+                    <div class="noc-panel-header">
+                        <h6 class="noc-panel-title">Incidents by Priority</h6>
+                        <span class="reporter-meta">HIGH / MEDIUM / LOW</span>
+                    </div>
+                    <div class="noc-panel-body">
+                        <div id="priorityChartBox" class="svg-chart-wrap"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="noc-panel h-100">
+                    <div class="noc-panel-header">
+                        <h6 class="noc-panel-title">Tickets by Status</h6>
+                        <span class="reporter-meta">OPEN / IN PROGRESS / RESOLVED</span>
+                    </div>
+                    <div class="noc-panel-body">
+                        <div id="statusChartBox" class="svg-chart-wrap"></div>
+                    </div>
+                </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="card shadow-sm p-3">
-                <div class="text-muted small">Resolved</div>
-                <h3 id="kpiResolved" class="fw-bold text-success mb-0">0</h3>
+
+        <!-- Analytics Row 2: Department Breakdown + Engineer Workload -->
+        <div class="row g-3 mb-4">
+            <div class="col-lg-6">
+                <div class="noc-panel h-100">
+                    <div class="noc-panel-header">
+                        <h6 class="noc-panel-title">Incidents by Department</h6>
+                        <span class="reporter-meta">Volume by reporter department</span>
+                    </div>
+                    <div class="noc-panel-body" id="deptChartBox" style="max-height: 240px; overflow-y: auto;">
+                        <div class="reporter-meta text-center py-3">Loading department breakdown...</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="noc-panel h-100">
+                    <div class="noc-panel-header">
+                        <h6 class="noc-panel-title">Engineer Workload</h6>
+                        <span class="reporter-meta">Active vs Resolved &amp; Contact</span>
+                    </div>
+                    <div class="noc-panel-body" id="workloadBody" style="max-height: 240px; overflow-y: auto;">
+                        <div class="reporter-meta text-center py-3">Loading workload...</div>
+                    </div>
+                </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="card shadow-sm p-3 border-danger">
-                <div class="text-danger small fw-semibold">SLA Breached</div>
-                <h3 id="kpiBreached" class="fw-bold text-danger mb-0">0</h3>
+
+        <!-- Company-Wide Incident Table -->
+        <div class="noc-panel">
+            <div class="noc-panel-header">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <h6 class="noc-panel-title me-2">Company-Wide Incident Overview</h6>
+                    <div class="d-flex gap-1 flex-wrap">
+                        <button class="filter-pill active" data-filter="ALL" onclick="setFilter('ALL')">All</button>
+                        <button class="filter-pill" data-filter="OPEN" onclick="setFilter('OPEN')">Open</button>
+                        <button class="filter-pill pill-amber" data-filter="IN_PROGRESS" onclick="setFilter('IN_PROGRESS')">In Progress</button>
+                        <button class="filter-pill" data-filter="RESOLVED" onclick="setFilter('RESOLVED')">Resolved</button>
+                        <button class="filter-pill pill-amber" data-filter="HIGH" onclick="setFilter('HIGH')">HIGH</button>
+                        <button class="filter-pill pill-danger" data-filter="BREACHED" onclick="setFilter('BREACHED')">BREACHED</button>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <input type="text" id="searchInput" class="form-control form-control-sm font-mono" style="width: 230px;" placeholder="Search ID, title, reporter..." oninput="renderTable()">
+                    <button class="btn btn-sm btn-noc-primary" onclick="exportCsv()">Export Report (CSV)</button>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="noc-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Incident</th>
+                            <th>Reporter (Name &amp; Email)</th>
+                            <th>Priority</th>
+                            <th>Status</th>
+                            <th>SLA Status &amp; Countdown</th>
+                            <th>Assigned Engineer (Name &amp; Email)</th>
+                            <th>Audit Trail</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminTableBody">
+                        <tr><td colspan="8" class="text-center py-4 reporter-meta">Loading company tickets...</td></tr>
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>
 
-    <!-- All Company Tickets -->
-    <div class="card shadow-sm">
-        <div class="card-header bg-white d-flex justify-content-between align-items-center">
-            <span class="fw-bold">Company-Wide Incident Overview</span>
-            <button class="btn btn-sm btn-outline-secondary" onclick="loadDashboard()">Refresh</button>
+    <!-- ==================== VIEW 2: COMPANY MASTER & PORTAL USERS ==================== -->
+    <div id="viewMembers" class="d-none">
+        <div class="noc-panel mb-4">
+            <div class="noc-panel-header">
+                <h6 class="noc-panel-title">Add New Employee to COMPANY_MASTER</h6>
+                <span class="reporter-meta">Also creates PORTAL_USERS login automatically when checked</span>
+            </div>
+            <div class="noc-panel-body">
+                <form id="addMemberForm" class="row g-3">
+                    <div class="col-md-2">
+                        <label class="form-label" for="mEmpCode">Emp Code</label>
+                        <input type="text" id="mEmpCode" class="form-control font-mono text-uppercase" placeholder="EMP104" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="mFullName">Full Name</label>
+                        <input type="text" id="mFullName" class="form-control" placeholder="Shruti Tripathi" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="mEmail">Company Email</label>
+                        <input type="email" id="mEmail" class="form-control font-mono" placeholder="shruti@company.com" required>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label" for="mDept">Department</label>
+                        <input type="text" id="mDept" class="form-control" placeholder="Engineering" required>
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" id="mCreateLogin" checked onchange="toggleLoginFields()">
+                            <label class="form-check-label small font-mono" for="mCreateLogin">Create Login</label>
+                        </div>
+                    </div>
+
+                    <div id="portalLoginFields" class="row g-3 mt-0">
+                        <div class="col-md-3">
+                            <label class="form-label" for="mRole">Portal Role</label>
+                            <select id="mRole" class="form-select font-mono">
+                                <option value="EMPLOYEE">EMPLOYEE</option>
+                                <option value="ENGINEER">ENGINEER</option>
+                                <option value="ADMIN">ADMIN</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="mPassword">Temporary Password (min 6)</label>
+                            <input type="text" id="mPassword" class="form-control font-mono" value="pass123" minlength="6">
+                        </div>
+                        <div class="col-md-6 d-flex align-items-end justify-content-end">
+                            <button type="submit" id="addMemberBtn" class="btn btn-noc-primary px-4 py-2">+ Add Employee</button>
+                        </div>
+                    </div>
+                    <div id="noLoginSubmitWrap" class="col-12 d-none text-end">
+                        <button type="submit" class="btn btn-noc-primary px-4 py-2">+ Add to COMPANY_MASTER Only</button>
+                    </div>
+                </form>
+            </div>
         </div>
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
-                <tr>
-                    <th>ID</th>
-                    <th>Issue</th>
-                    <th>Priority</th>
-                    <th>Status</th>
-                    <th>SLA Status</th>
-                    <th>Created By</th>
-                    <th>Assigned To</th>
-                    <th>Audit Trail</th>
-                </tr>
-                </thead>
-                <tbody id="adminTableBody"></tbody>
-            </table>
+
+        <div class="noc-panel">
+            <div class="noc-panel-header">
+                <h6 class="noc-panel-title">Employee Directory (COMPANY_MASTER &amp; PORTAL_USERS)</h6>
+                <input type="text" id="memberSearchInput" class="form-control form-control-sm font-mono" style="width: 240px;" placeholder="Search code, name, email, dept..." oninput="renderMembers()">
+            </div>
+            <div class="table-responsive">
+                <table class="noc-table">
+                    <thead>
+                        <tr>
+                            <th>Emp Code</th>
+                            <th>Name &amp; Email</th>
+                            <th>Department</th>
+                            <th>Status</th>
+                            <th>Portal Login / Role</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="membersTableBody">
+                        <tr><td colspan="6" class="text-center py-4 reporter-meta">Loading employees...</td></tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 </div>
@@ -78,79 +273,402 @@
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="historyModalTitle">Ticket Audit History</h5>
+                <h6 class="modal-title font-mono fw-bold" id="historyModalTitle">TICKET AUDIT HISTORY</h6>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <table class="table table-sm table-bordered">
-                    <thead class="table-light">
-                    <tr>
-                        <th>History ID</th>
-                        <th>Old Status</th>
-                        <th>New Status</th>
-                        <th>Changed By (User ID)</th>
-                        <th>Timestamp</th>
-                    </tr>
-                    </thead>
-                    <tbody id="historyTableBody"></tbody>
-                </table>
+                <div class="table-responsive">
+                    <table class="noc-table">
+                        <thead>
+                            <tr>
+                                <th>History ID</th>
+                                <th>Old Status</th>
+                                <th>New Status</th>
+                                <th>Changed By</th>
+                                <th>Timestamp</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyTableBody"></tbody>
+                    </table>
+                </div>
             </div>
         </div>
     </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script>
-    const API_BASE = "http://localhost:8080/api/tickets";
-    const user = JSON.parse(localStorage.getItem("portalUser"));
+<!-- Create Portal Login Modal (for employees already in COMPANY_MASTER) -->
+<div class="modal fade" id="createLoginModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title font-mono fw-bold" id="createLoginTitle">CREATE PORTAL LOGIN</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="createLoginForm">
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label" for="clRole">Portal Role</label>
+                        <select id="clRole" class="form-select font-mono">
+                            <option value="EMPLOYEE">EMPLOYEE</option>
+                            <option value="ENGINEER">ENGINEER</option>
+                            <option value="ADMIN">ADMIN</option>
+                        </select>
+                    </div>
+                    <div class="mb-1">
+                        <label class="form-label" for="clPassword">Temporary Password (min 6 chars)</label>
+                        <input type="text" id="clPassword" class="form-control font-mono" value="pass123" minlength="6" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-noc-ghost" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-sm btn-noc-primary">Create Login</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="noc-utils.js"></script>
+<script>
+    initTheme();
+    const user = JSON.parse(localStorage.getItem("portalUser"));
     if (!user || user.ROLE !== "ADMIN") {
         window.location.href = "index.html";
     }
-    document.getElementById("userInfo").textContent = `${user.FULL_NAME} (${user.DEPARTMENT})`;
+    populateUserHeader(user);
+
+    let allTickets = [];
+    let filteredTickets = [];
+    let allMembers = [];
+    let activeFilter = "ALL";
+    let activeView = "OVERVIEW";
+    let historyModalObj = null;
+    let createLoginModalObj = null;
+    let pendingLoginEmpCode = "";
 
     function logout() {
         localStorage.removeItem("portalUser");
         window.location.href = "index.html";
     }
 
+    function switchView(view) {
+        activeView = view;
+        document.getElementById("viewOverview").classList.toggle("d-none", view !== "OVERVIEW");
+        document.getElementById("viewMembers").classList.toggle("d-none", view !== "MEMBERS");
+        document.querySelectorAll("[data-view]").forEach(btn => {
+            btn.classList.toggle("active", btn.getAttribute("data-view") === view);
+        });
+        if (view === "MEMBERS") loadMembers();
+    }
+
+    function setFilter(f) {
+        activeFilter = f;
+        document.querySelectorAll(".filter-pill").forEach(btn => {
+            btn.classList.toggle("active", btn.getAttribute("data-filter") === f);
+        });
+        renderTable();
+    }
+
+    function toggleLoginFields() {
+        const checked = document.getElementById("mCreateLogin").checked;
+        document.getElementById("portalLoginFields").classList.toggle("d-none", !checked);
+        document.getElementById("noLoginSubmitWrap").classList.toggle("d-none", checked);
+        document.getElementById("mPassword").required = checked;
+    }
+
+    function cssVar(name) {
+        return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+
     async function loadDashboard() {
-        const res = await fetch(API_BASE);
-        const tickets = await res.json();
-
-        document.getElementById("kpiTotal").textContent = tickets.length;
-        document.getElementById("kpiActive").textContent = tickets.filter(t => t.STATUS !== "RESOLVED").length;
-        document.getElementById("kpiResolved").textContent = tickets.filter(t => t.STATUS === "RESOLVED").length;
-        document.getElementById("kpiBreached").textContent = tickets.filter(t => t.SLA_STATUS === "BREACHED").length;
-
-        const tbody = document.getElementById("adminTableBody");
-        if (tickets.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="8" class="text-center text-muted py-4">No tickets found.</td></tr>`;
+        try {
+            const res = await fetch(API_BASE);
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            allTickets = await res.json();
+        } catch (err) {
+            showNocAlert("alertBox", "Failed to fetch tickets from server.", "danger");
             return;
         }
 
-        tbody.innerHTML = tickets.map(t => {
-            const slaBadge = t.SLA_STATUS === "BREACHED"
-                ? `<span class="badge bg-danger">BREACHED</span>`
-                : `<span class="badge bg-success">ON TIME</span>`;
+        // Run each panel independently so one error can never freeze the rest
+        try { updateKpis(); } catch (e) { console.error("KPI error:", e); }
+        try { renderAllCharts(); } catch (e) { console.error("Chart error:", e); }
+        try { renderWorkload(); } catch (e) { console.error("Workload error:", e); }
+        try { renderTable(); } catch (e) { console.error("Table error:", e); }
+        loadMembersSilent();
+    }
 
-            const statusBadge = t.STATUS === "OPEN" ? "bg-secondary"
-                : t.STATUS === "IN_PROGRESS" ? "bg-warning text-dark" : "bg-primary";
+    function updateKpis() {
+        const total = allTickets.length;
+        const active = allTickets.filter(t => t.STATUS !== "RESOLVED" && t.STATUS !== "CLOSED").length;
+        const resolved = allTickets.filter(t => t.STATUS === "RESOLVED" || t.STATUS === "CLOSED").length;
+        const breached = allTickets.filter(t => isTicketBreached(t)).length;
+        const onTime = Math.max(0, total - breached);
+        const compliancePct = total === 0 ? 100 : Math.round((onTime / total) * 100);
+
+        document.getElementById("kpiTotal").textContent = total;
+        document.getElementById("kpiActive").textContent = active;
+        document.getElementById("kpiResolved").textContent = resolved;
+        document.getElementById("kpiBreached").textContent = breached;
+        document.getElementById("kpiCompliance").textContent = `SLA Compliance: ${compliancePct}%`;
+    }
+
+    // --- ZERO-DEPENDENCY INTERACTIVE SVG CHARTS ---
+    function renderAllCharts() {
+        const total = allTickets.length;
+        const breached = allTickets.filter(t => isTicketBreached(t)).length;
+        const onTime = Math.max(0, total - breached);
+
+        // 1. SLA Compliance Donut Chart
+        renderDonutChart("slaChartBox", [
+            { label: "On-Time / Met", value: onTime, color: cssVar("--noc-green") || "#22c55e" },
+            { label: "Breached", value: breached, color: cssVar("--noc-red") || "#ef4444" }
+        ], total === 0 ? "100%" : `${Math.round((onTime / total) * 100)}%`, "COMPLIANT");
+
+        // 2. Incidents by Priority Bar Chart
+        renderBarChart("priorityChartBox", [
+            { label: "HIGH", value: allTickets.filter(t => t.PRIORITY === "HIGH").length, color: cssVar("--noc-amber") || "#f59e0b" },
+            { label: "MEDIUM", value: allTickets.filter(t => t.PRIORITY === "MEDIUM").length, color: cssVar("--noc-accent") || "#38bdf8" },
+            { label: "LOW", value: allTickets.filter(t => t.PRIORITY === "LOW").length, color: "#64748b" }
+        ]);
+
+        // 3. Tickets by Status Bar Chart
+        renderBarChart("statusChartBox", [
+            { label: "OPEN", value: allTickets.filter(t => t.STATUS === "OPEN").length, color: "#94a3b8" },
+            { label: "IN PROG", value: allTickets.filter(t => t.STATUS === "IN_PROGRESS").length, color: cssVar("--noc-amber") || "#f59e0b" },
+            { label: "RESOLVED", value: allTickets.filter(t => t.STATUS === "RESOLVED" || t.STATUS === "CLOSED").length, color: cssVar("--noc-green") || "#22c55e" }
+        ]);
+
+        // 4. Incidents by Department Horizontal Bars
+        renderDepartmentChart();
+    }
+
+    function renderDonutChart(containerId, slices, centerBig, centerSmall) {
+        const box = document.getElementById(containerId);
+        const total = slices.reduce((s, x) => s + x.value, 0);
+        const r = 60;
+        const circ = 2 * Math.PI * r;
+        const textStrong = cssVar("--noc-text-strong") || "#f8fafc";
+        const textMuted = cssVar("--noc-text-muted") || "#8b9bb4";
+        const track = cssVar("--noc-chart-track") || "#1e293b";
+
+        let offset = 0;
+        const arcs = total === 0
+            ? `<circle cx="90" cy="80" r="${r}" fill="none" stroke="${track}" stroke-width="20" />`
+            : slices.map(sl => {
+                if (sl.value <= 0) return "";
+                const len = (sl.value / total) * circ;
+                const arc = `<circle cx="90" cy="80" r="${r}" fill="none" stroke="${sl.color}" stroke-width="20"
+                    stroke-dasharray="${len} ${circ}" stroke-dashoffset="${-offset}" transform="rotate(-90 90 80)">
+                    <title>${escapeHtml(sl.label)}: ${sl.value} (${Math.round((sl.value / total) * 100)}%)</title>
+                </circle>`;
+                offset += len;
+                return arc;
+            }).join("");
+
+        const legend = slices.map(sl => {
+            const pct = total === 0 ? 0 : Math.round((sl.value / total) * 100);
+            return `<span class="legend-item">
+                <span class="legend-swatch" style="background:${sl.color};"></span>
+                ${escapeHtml(sl.label)}: <strong style="color:var(--noc-text-strong);">${sl.value}</strong> (${pct}%)
+            </span>`;
+        }).join("");
+
+        box.innerHTML = `
+            <svg viewBox="0 0 180 160" width="180" height="160" aria-label="SLA Compliance Donut Chart">
+                <circle cx="90" cy="80" r="${r}" fill="none" stroke="${track}" stroke-width="20" />
+                ${arcs}
+                <text x="90" y="77" text-anchor="middle" fill="${textStrong}" font-family="JetBrains Mono, monospace" font-size="24" font-weight="700">${escapeHtml(centerBig)}</text>
+                <text x="90" y="96" text-anchor="middle" fill="${textMuted}" font-family="JetBrains Mono, monospace" font-size="9" font-weight="600" letter-spacing="1">${escapeHtml(centerSmall)}</text>
+            </svg>
+            <div class="svg-legend">${legend}</div>
+        `;
+    }
+
+    function renderBarChart(containerId, items) {
+        const box = document.getElementById(containerId);
+        const maxVal = Math.max(1, ...items.map(i => i.value));
+        const gridColor = cssVar("--noc-chart-grid") || "#1e293b";
+        const textStrong = cssVar("--noc-text-strong") || "#f8fafc";
+        const textMuted = cssVar("--noc-text-muted") || "#8b9bb4";
+
+        const chartW = 300;
+        const chartH = 165;
+        const padLeft = 30;
+        const padBottom = 28;
+        const padTop = 22;
+        const plotW = chartW - padLeft - 14;
+        const plotH = chartH - padTop - padBottom;
+
+        // Horizontal gridlines (3 ticks)
+        let gridLines = "";
+        for (let step = 0; step <= 2; step++) {
+            const val = Math.round((maxVal * step) / 2);
+            const y = padTop + plotH - (plotH * step) / 2;
+            gridLines += `<line x1="${padLeft}" y1="${y}" x2="${chartW - 10}" y2="${y}" stroke="${gridColor}" stroke-width="1" />
+                <text x="${padLeft - 6}" y="${y + 4}" text-anchor="end" fill="${textMuted}" font-family="JetBrains Mono, monospace" font-size="10">${val}</text>`;
+        }
+
+        const slotW = plotW / items.length;
+        const barW = Math.min(54, slotW * 0.56);
+
+        const bars = items.map((it, idx) => {
+            const barH = (it.value / maxVal) * plotH;
+            const x = padLeft + idx * slotW + (slotW - barW) / 2;
+            const y = padTop + plotH - barH;
+            const cx = x + barW / 2;
+            return `
+                <g>
+                    <rect x="${x}" y="${y}" width="${barW}" height="${Math.max(barH, it.value > 0 ? 3 : 0)}" rx="2" fill="${it.color}">
+                        <title>${escapeHtml(it.label)}: ${it.value}</title>
+                    </rect>
+                    <text x="${cx}" y="${Math.max(13, y - 6)}" text-anchor="middle" fill="${textStrong}" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700">${it.value}</text>
+                    <text x="${cx}" y="${chartH - 8}" text-anchor="middle" fill="${textMuted}" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600">${escapeHtml(it.label)}</text>
+                </g>
+            `;
+        }).join("");
+
+        box.innerHTML = `
+            <svg viewBox="0 0 ${chartW} ${chartH}" style="width:100%; max-width:340px; height:auto;">
+                ${gridLines}
+                ${bars}
+            </svg>
+        `;
+    }
+
+    function renderDepartmentChart() {
+        const box = document.getElementById("deptChartBox");
+        if (!allTickets.length) {
+            box.innerHTML = `<div class="reporter-meta text-center py-4">No ticket data yet.</div>`;
+            return;
+        }
+        const counts = {};
+        allTickets.forEach(t => {
+            const dept = t.REPORTER_DEPT || "Unspecified";
+            counts[dept] = (counts[dept] || 0) + 1;
+        });
+        const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+        const maxCnt = sorted[0][1];
+        const palette = ["#38bdf8", "#f59e0b", "#22c55e", "#a78bfa", "#fb7185", "#14b8a6"];
+
+        box.innerHTML = sorted.map(([dept, cnt], idx) => {
+            const pctWidth = Math.max(6, Math.round((cnt / maxCnt) * 100));
+            const sharePct = Math.round((cnt / allTickets.length) * 100);
+            const color = palette[idx % palette.length];
+            return `
+                <div class="dept-bar-row">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="reporter-name">${escapeHtml(dept)}</span>
+                        <span class="font-mono small" style="color:var(--noc-text-muted);">
+                            <strong style="color:var(--noc-text-strong);">${cnt}</strong> (${sharePct}%)
+                        </span>
+                    </div>
+                    <div class="dept-bar-track">
+                        <div class="dept-bar-fill" style="width:${pctWidth}%; background:${color};"></div>
+                    </div>
+                </div>
+            `;
+        }).join("");
+    }
+
+    function renderWorkload() {
+        const container = document.getElementById("workloadBody");
+        const map = {};
+        let unassignedOpen = 0;
+
+        allTickets.forEach(t => {
+            if (!t.ASSIGNED_TO) {
+                if (t.STATUS === "OPEN") unassignedOpen++;
+                return;
+            }
+            const key = `${t.ASSIGNEE_NAME || "Engineer #" + t.ASSIGNED_TO}||${t.ASSIGNEE_EMAIL || ""}`;
+            if (!map[key]) {
+                map[key] = { name: t.ASSIGNEE_NAME || `Engineer #${t.ASSIGNED_TO}`, email: t.ASSIGNEE_EMAIL || "", active: 0, resolved: 0, breached: 0 };
+            }
+            if (t.STATUS === "RESOLVED" || t.STATUS === "CLOSED") map[key].resolved++;
+            else {
+                map[key].active++;
+                if (isTicketBreached(t)) map[key].breached++;
+            }
+        });
+
+        const entries = Object.values(map).sort((a, b) => (b.active + b.resolved) - (a.active + a.resolved));
+
+        let html = `
+            <div class="workload-row d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="reporter-name">Unassigned Queue</div>
+                    <div class="reporter-meta">Waiting for dispatch</div>
+                </div>
+                <span class="noc-badge badge-open">${unassignedOpen} OPEN</span>
+            </div>
+        `;
+
+        if (!entries.length) {
+            html += `<div class="reporter-meta text-center py-3">No engineer assignments yet.</div>`;
+        } else {
+            html += entries.map(stats => `
+                <div class="workload-row d-flex justify-content-between align-items-center gap-2">
+                    <div>
+                        ${renderPersonBlock(stats.name, stats.email, stats.breached > 0 ? `${stats.breached} SLA breached` : "Within SLA")}
+                    </div>
+                    <div class="d-flex gap-1 flex-shrink-0">
+                        <span class="noc-badge badge-progress">${stats.active} ACTIVE</span>
+                        <span class="noc-badge badge-resolved">${stats.resolved} DONE</span>
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        container.innerHTML = html;
+    }
+
+    function renderTable() {
+        const query = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+
+        filteredTickets = allTickets.filter(t => {
+            if (activeFilter === "OPEN" && t.STATUS !== "OPEN") return false;
+            if (activeFilter === "IN_PROGRESS" && t.STATUS !== "IN_PROGRESS") return false;
+            if (activeFilter === "RESOLVED" && t.STATUS !== "RESOLVED" && t.STATUS !== "CLOSED") return false;
+            if (activeFilter === "HIGH" && (t.PRIORITY || "").toUpperCase() !== "HIGH") return false;
+            if (activeFilter === "BREACHED" && !isTicketBreached(t)) return false;
+
+            if (query) {
+                const hay = [
+                    `#${t.TICKET_ID}`, t.TICKET_ID, t.TITLE, t.DESCRIPTION,
+                    t.REPORTER_NAME, t.REPORTER_EMAIL, t.REPORTER_DEPT,
+                    t.ASSIGNEE_NAME, t.ASSIGNEE_EMAIL
+                ].join(" ").toLowerCase();
+                if (!hay.includes(query)) return false;
+            }
+            return true;
+        });
+
+        const tbody = document.getElementById("adminTableBody");
+        if (filteredTickets.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="8" class="text-center py-4 reporter-meta">No tickets match the current filter.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = filteredTickets.map(t => {
+            const { category, cleanTitle } = parseTitleCategory(t.TITLE);
+            const catTag = category ? `<span class="noc-badge badge-cat">${escapeHtml(category)}</span>` : "";
 
             return `
-                <tr>
-                    <td>#${t.TICKET_ID}</td>
+                <tr class="${rowAccentClass(t)}">
+                    <td class="font-mono fw-bold">#${t.TICKET_ID}</td>
                     <td>
-                        <div class="fw-semibold">${t.TITLE}</div>
-                        <small class="text-muted">${t.DESCRIPTION || ""}</small>
+                        <div class="fw-semibold" style="color:var(--noc-text-strong);">${catTag}${escapeHtml(cleanTitle)}</div>
+                        <div class="reporter-meta mt-1">${escapeHtml(t.DESCRIPTION || "")}</div>
                     </td>
-                    <td><span class="badge bg-dark">${t.PRIORITY}</span></td>
-                    <td><span class="badge ${statusBadge}">${t.STATUS}</span></td>
-                    <td>${slaBadge}</td>
-                    <td>User #${t.CREATED_BY}</td>
-                    <td>${t.ASSIGNED_TO ? "Engineer #" + t.ASSIGNED_TO : "Unassigned"}</td>
+                    <td>${renderPersonBlock(t.REPORTER_NAME, t.REPORTER_EMAIL, t.REPORTER_DEPT || "")}</td>
+                    <td>${renderPriorityBadge(t.PRIORITY)}</td>
+                    <td>${renderStatusBadge(t.STATUS)}</td>
+                    <td>${renderSlaCell(t)}</td>
+                    <td>${renderPersonBlock(t.ASSIGNEE_NAME, t.ASSIGNEE_EMAIL)}</td>
                     <td>
-                        <button class="btn btn-sm btn-outline-dark" onclick="viewHistory(${t.TICKET_ID})">Audit Log</button>
+                        <button class="btn btn-sm btn-noc-ghost" onclick="viewHistory(${Number(t.TICKET_ID)})">Audit Log</button>
                     </td>
                 </tr>
             `;
@@ -158,27 +676,212 @@
     }
 
     async function viewHistory(id) {
-        const res = await fetch(`${API_BASE}/${id}/history`);
-        const rows = await res.json();
-        document.getElementById("historyModalTitle").textContent = `Audit History — Ticket #${id}`;
+        document.getElementById("historyModalTitle").textContent = `AUDIT HISTORY // TICKET #${id}`;
         const tbody = document.getElementById("historyTableBody");
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center reporter-meta py-3">Loading audit log...</td></tr>`;
 
-        tbody.innerHTML = rows.length === 0
-            ? `<tr><td colspan="5" class="text-center text-muted">No status changes recorded yet.</td></tr>`
-            : rows.map(r => `
-                <tr>
-                    <td>${r.HISTORY_ID}</td>
-                    <td>${r.OLD_STATUS}</td>
-                    <td>${r.NEW_STATUS}</td>
-                    <td>User #${r.CHANGED_BY}</td>
-                    <td>${new Date(r.CHANGED_AT).toLocaleString()}</td>
-                </tr>
-            `).join("");
+        if (!historyModalObj) {
+            historyModalObj = new bootstrap.Modal(document.getElementById("historyModal"));
+        }
+        historyModalObj.show();
 
-        new bootstrap.Modal(document.getElementById("historyModal")).show();
+        try {
+            const res = await fetch(`${API_BASE}/${id}/history`);
+            const rows = await res.json();
+            tbody.innerHTML = rows.length === 0
+                ? `<tr><td colspan="5" class="text-center reporter-meta py-3">No status changes recorded yet.</td></tr>`
+                : rows.map(r => `
+                    <tr>
+                        <td class="font-mono">#${r.HISTORY_ID}</td>
+                        <td class="font-mono">${escapeHtml(r.OLD_STATUS)}</td>
+                        <td class="font-mono">${escapeHtml(r.NEW_STATUS)}</td>
+                        <td>${renderPersonBlock(r.CHANGED_BY_NAME || ("User #" + r.CHANGED_BY), r.CHANGED_BY_EMAIL || "")}</td>
+                        <td class="font-mono reporter-meta">${formatTimestamp(r.CHANGED_AT)}</td>
+                    </tr>
+                `).join("");
+        } catch (err) {
+            tbody.innerHTML = `<tr><td colspan="5" class="text-center text-danger py-3">Failed to load audit log.</td></tr>`;
+        }
     }
 
-    loadDashboard();
+    function csvEscape(val) {
+        const s = val === null || val === undefined ? "" : String(val);
+        if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+        return s;
+    }
+
+    function exportCsv() {
+        if (!filteredTickets.length) {
+            showNocAlert("alertBox", "No rows to export for the current filter.", "info");
+            return;
+        }
+        const headers = [
+            "Ticket ID", "Title", "Description", "Priority", "Status", "SLA Status",
+            "SLA Due At", "Created At", "Reporter Name", "Reporter Email", "Reporter Dept",
+            "Assigned Engineer Name", "Assigned Engineer Email"
+        ];
+        const rows = filteredTickets.map(t => [
+            t.TICKET_ID, t.TITLE, t.DESCRIPTION, t.PRIORITY, t.STATUS,
+            isTicketBreached(t) ? "BREACHED" : "ON_TIME",
+            t.SLA_DUE_AT || "", t.CREATED_AT || "",
+            t.REPORTER_NAME || "", t.REPORTER_EMAIL || "", t.REPORTER_DEPT || "",
+            t.ASSIGNEE_NAME || "Unassigned", t.ASSIGNEE_EMAIL || ""
+        ].map(csvEscape).join(","));
+
+        const csvContent = [headers.join(","), ...rows].join("\n");
+        const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `incident-sla-report-${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showNocAlert("alertBox", `Exported ${filteredTickets.length} ticket(s) to CSV.`, "success");
+    }
+
+    // --- COMPANY MASTER & PORTAL USERS MANAGEMENT ---
+    async function loadMembersSilent() {
+        try {
+            const res = await fetch(`${ADMIN_BASE}/members`);
+            if (!res.ok) return;
+            allMembers = await res.json();
+            document.getElementById("memberCountBadge").textContent = allMembers.length;
+            if (activeView === "MEMBERS") renderMembers();
+        } catch (ignored) { }
+    }
+
+    async function loadMembers() {
+        try {
+            const res = await fetch(`${ADMIN_BASE}/members`);
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            allMembers = await res.json();
+            document.getElementById("memberCountBadge").textContent = allMembers.length;
+            renderMembers();
+        } catch (err) {
+            showNocAlert("alertBox", "Failed to load COMPANY_MASTER directory.", "danger");
+        }
+    }
+
+    function renderMembers() {
+        const q = (document.getElementById("memberSearchInput").value || "").trim().toLowerCase();
+        const list = allMembers.filter(m => {
+            if (!q) return true;
+            return [m.EMP_CODE, m.FULL_NAME, m.EMAIL, m.DEPARTMENT, m.ROLE].join(" ").toLowerCase().includes(q);
+        });
+
+        const tbody = document.getElementById("membersTableBody");
+        if (!list.length) {
+            tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 reporter-meta">No employees found.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = list.map(m => {
+            const isActive = m.IS_ACTIVE === "Y" || m.IS_ACTIVE === "1";
+            const statusBadge = isActive
+                ? `<span class="noc-badge badge-ontime">ACTIVE</span>`
+                : `<span class="noc-badge badge-breached">INACTIVE</span>`;
+            const roleHtml = m.ROLE
+                ? `<span class="role-tag role-${escapeHtml(m.ROLE.toLowerCase())}">${escapeHtml(m.ROLE)}</span> <span class="reporter-meta ms-1">#${m.USER_ID}</span>`
+                : `<span class="reporter-meta">No portal login</span>`;
+
+            const loginBtn = m.ROLE
+                ? ""
+                : `<button class="btn btn-sm btn-noc-primary me-1" onclick="openCreateLoginModal('${escapeHtml(m.EMP_CODE)}', '${escapeHtml(m.FULL_NAME)}')">Create Login</button>`;
+            const toggleBtn = isActive
+                ? `<button class="btn btn-sm btn-noc-ghost" onclick="toggleMemberStatus('${escapeHtml(m.EMP_CODE)}', 'N')">Deactivate</button>`
+                : `<button class="btn btn-sm btn-noc-success" onclick="toggleMemberStatus('${escapeHtml(m.EMP_CODE)}', 'Y')">Activate</button>`;
+
+            return `
+                <tr>
+                    <td class="font-mono fw-bold">${escapeHtml(m.EMP_CODE)}</td>
+                    <td>${renderPersonBlock(m.FULL_NAME, m.EMAIL)}</td>
+                    <td>${escapeHtml(m.DEPARTMENT)}</td>
+                    <td>${statusBadge}</td>
+                    <td>${roleHtml}</td>
+                    <td class="text-nowrap">${loginBtn}${toggleBtn}</td>
+                </tr>
+            `;
+        }).join("");
+    }
+
+    document.getElementById("addMemberForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const createLogin = document.getElementById("mCreateLogin").checked;
+        const payload = {
+            empCode: document.getElementById("mEmpCode").value.trim(),
+            fullName: document.getElementById("mFullName").value.trim(),
+            email: document.getElementById("mEmail").value.trim(),
+            department: document.getElementById("mDept").value.trim(),
+            createLogin,
+            role: document.getElementById("mRole").value,
+            password: document.getElementById("mPassword").value
+        };
+
+        try {
+            const res = await fetch(`${ADMIN_BASE}/members`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            showNocAlert("alertBox", data.message || "Done.", res.ok ? "success" : "danger", 6500);
+            if (res.ok) {
+                e.target.reset();
+                document.getElementById("mCreateLogin").checked = true;
+                document.getElementById("mPassword").value = "pass123";
+                toggleLoginFields();
+                loadMembers();
+            }
+        } catch (err) {
+            showNocAlert("alertBox", "Error adding employee.", "danger");
+        }
+    });
+
+    function openCreateLoginModal(empCode, fullName) {
+        pendingLoginEmpCode = empCode;
+        document.getElementById("createLoginTitle").textContent = `CREATE LOGIN // ${fullName} (${empCode})`;
+        document.getElementById("clPassword").value = "pass123";
+        if (!createLoginModalObj) {
+            createLoginModalObj = new bootstrap.Modal(document.getElementById("createLoginModal"));
+        }
+        createLoginModalObj.show();
+    }
+
+    document.getElementById("createLoginForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try {
+            const res = await fetch(`${ADMIN_BASE}/members/${encodeURIComponent(pendingLoginEmpCode)}/portal-login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    role: document.getElementById("clRole").value,
+                    password: document.getElementById("clPassword").value
+                })
+            });
+            const data = await res.json();
+            showNocAlert("alertBox", data.message || "Done.", res.ok ? "success" : "danger");
+            if (createLoginModalObj) createLoginModalObj.hide();
+            loadMembers();
+        } catch (err) {
+            showNocAlert("alertBox", "Error creating portal login.", "danger");
+        }
+    });
+
+    async function toggleMemberStatus(empCode, active) {
+        try {
+            const res = await fetch(`${ADMIN_BASE}/members/${encodeURIComponent(empCode)}/status?active=${active}`, { method: "PUT" });
+            const data = await res.json();
+            showNocAlert("alertBox", data.message || "Updated.", res.ok ? "success" : "danger");
+            loadMembers();
+        } catch (err) {
+            showNocAlert("alertBox", "Error updating member status.", "danger");
+        }
+    }
+
+    const sync = createAutoSync(loadDashboard, "syncBadge", 30);
+    sync.trigger();
 </script>
 </body>
 </html>
